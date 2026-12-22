@@ -210,25 +210,35 @@
   <!-- Kinetic typography listening room -->
   <section class="visual-room" id="visualRoom" aria-hidden="true">
     <div class="visual-room-top"><span>ＭＵＳＩＣ ＪＯＵＲＮＡＬ &nbsp; / &nbsp; LISTENING ROOM</span><button id="closeStage" aria-label="Close listening room">×</button></div>
-    <div class="visual-room-meta"><span id="stageTrackLabel">NOW PLAYING</span><span id="stageArtistLabel">A SOUND IN MOTION</span></div>
+    <div class="visual-room-meta"><span id="stageTrackLabel">NOW PLAYING</span><button class="lyrics-import-top" id="importLyricsTopBtn" type="button">＋ LYRICS</button><span class="stage-brand-label">SPOTIFY NAYAKA</span></div>
     <div class="type-canvas" id="typeCanvas">
       <div class="type-repeat repeat-top" id="repeatTop">somewhere somewhere somewhere somewhere</div>
       <div class="type-repeat repeat-bottom" id="repeatBottom">a little longer · a little longer ·</div>
       <div class="type-side side-left">FEEL &nbsp; MORE &nbsp; THAN &nbsp; WORDS</div>
       <div class="type-side side-right">VOL. 01 — SOUND STUDY</div>
-      <div class="type-stack" id="typeStack">
-        <span class="type-line type-ghost" id="typeGhost">slow down</span>
-        <span class="type-line type-main" id="typeMain">stay</span>
-        <span class="type-line type-tail" id="typeTail">a little longer.</span>
+      <div class="lyrics-composition" id="lyricsComposition">
+        <p class="lyric-neighbor lyric-before" id="lyricPrevious" aria-hidden="true"></p>
+        <div class="lyric-current-wrap">
+          <p class="lyric-kicker" id="lyricKicker">A PAGE FOR THIS SONG</p>
+          <div class="lyric-current" id="lyricCurrent" aria-live="polite">Let the words find their place.</div>
+          <p class="lyric-next" id="lyricNext" aria-hidden="true"></p>
+        </div>
+        <div class="lyrics-empty" id="lyricsEmpty">
+          <span class="lyrics-empty-mark">✳</span>
+          <p class="lyrics-empty-title">Bring the words<br><em>into the room.</em></p>
+          <p class="lyrics-empty-copy">Add a timed .LRC file for this song. The lines will unfold with the music.</p>
+          <button class="lyrics-import-button" id="importLyricsBtn" type="button">＋ Import synced lyrics</button>
+          <input id="lyricsFileInput" type="file" accept=".lrc,text/plain" hidden>
+        </div>
       </div>
-      <div class="type-stamp" id="typeStamp">A VISUAL POEM<br>MADE OF MOTION</div>
+      <div class="type-stamp" id="typeStamp">SPOTIFY NAYAKA<br>LYRIC JOURNAL</div>
     </div>
     <div class="visual-room-bottom">
       <div class="stage-track"><strong id="stageTrackTitle">Nothing playing</strong><span id="stageTrackArtist">Choose a track first</span></div>
       <div class="stage-controls"><button id="stagePrev">|◀</button><button id="stagePlay" class="stage-main-play">▶</button><button id="stageNext">▶|</button></div>
       <div class="stage-progress"><span id="stageTime">0:00</span><div class="stage-progress-track"><span id="stageProgressFill"></span></div><span id="stageDuration">0:00</span></div>
     </div>
-    <p class="stage-disclaimer">ORIGINAL TYPOGRAPHIC PHRASES · NOT THE SONG'S LYRICS</p>
+    <p class="stage-disclaimer" id="lyricsStatus">SYNCED LYRICS · IMPORT A TIMED .LRC FILE FOR THIS SONG</p>
   </section>
 
   <!-- Dialogs -->

@@ -29,7 +29,8 @@
   let queueIndex = -1;
   let searchTimer = null;
   let toastTimer = null;
-  let stageSceneIndex = -1;
+  let activeLyrics = [];
+  let lyricLineIndex = -1;
   let repeatOne = false;
   let shuffle = false;
   let spotifyIframeApi = null;
@@ -46,10 +47,11 @@
       return {
         playlists: Array.isArray(parsed.playlists) && parsed.playlists.length ? parsed.playlists : structuredClone(defaultPlaylists),
         liked: Array.isArray(parsed.liked) ? parsed.liked : [],
-        recent: Array.isArray(parsed.recent) ? parsed.recent : []
+        recent: Array.isArray(parsed.recent) ? parsed.recent : [],
+        lyricsByTrack: parsed.lyricsByTrack && typeof parsed.lyricsByTrack === 'object' ? parsed.lyricsByTrack : {}
       };
     } catch {
-      return { playlists: structuredClone(defaultPlaylists), liked: [], recent: [] };
+      return { playlists: structuredClone(defaultPlaylists), liked: [], recent: [], lyricsByTrack: {} };
     }
   }
 
@@ -252,6 +254,9 @@
     queue = list.length ? list : [track];
     queueIndex = Math.max(0, queue.findIndex(item => item.id === track.id));
     updateTrackUI(track);
+    activeLyrics = getTrackLyrics();
+    lyricLineIndex = -1;
+    setLyricsEmptyState(false);
     state.recent = [track, ...state.recent.filter(item => item.id !== track.id)].slice(0, 12);
     saveState();
     renderHomePlaylists();
@@ -382,7 +387,6 @@
     $('#stageTrackTitle').textContent = track.title;
     $('#stageTrackArtist').textContent = track.artist;
     $('#stageTrackLabel').textContent = `NOW PLAYING · ${track.title.toUpperCase()}`;
-    $('#stageArtistLabel').textContent = track.artist.toUpperCase();
     const image = track.artwork;
     const cover = $('#nowCover');
     const playerCover = $('#playerCover');
@@ -447,27 +451,131 @@
     $('#stageTime').textContent = formatTime(current);
     $('#stageDuration').textContent = formatTime(duration);
     $('#stageProgressFill').style.width = `${percentage}%`;
-    syncVisualScene(current);
+    syncLyrics(current);
   }
 
-  function syncVisualScene(currentTime) {
+  function parseLrc(source) {
+    const rows = [];
+    const lineTimePattern = /\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+    const wordTimePattern = /<(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?>([^<]*)/g;
+    const toSeconds = match => Number(match[1]) * 60 + Number(match[2]) + (match[3] ? Number(`0.${match[3]}`) : 0);
+
+    for (const rawLine of String(source || '').replace(/^\uFEFF/, '').split(/\r?\n/)) {
+      lineTimePattern.lastIndex = 0;
+      const lineTimes = [...rawLine.matchAll(lineTimePattern)].map(toSeconds);
+      if (!lineTimes.length) continue;
+      const content = rawLine.replace(lineTimePattern, '').trim();
+      if (!content || /^\[(ti|ar|al|by|offset|re|ve):/i.test(rawLine)) continue;
+
+      wordTimePattern.lastIndex = 0;
+      const timedWords = [];
+      let wordMatch;
+      while ((wordMatch = wordTimePattern.exec(content)) !== null) {
+        const time = toSeconds(wordMatch);
+        const phraseWords = wordMatch[4].trim().split(/\s+/).filter(Boolean);
+        phraseWords.forEach(text => timedWords.push({ time, text }));
+      }
+      const cleanText = content.replace(wordTimePattern, ' ').replace(/\s+/g, ' ').trim();
+      if (!cleanText) continue;
+      for (const time of lineTimes) {
+        rows.push({ time, text: cleanText, words: timedWords.length ? timedWords : null });
+      }
+    }
+    return rows.sort((a, b) => a.time - b.time).slice(0, 1200);
+  }
+
+  function getTrackLyrics() {
+    if (!currentTrack) return [];
+    const saved = state.lyricsByTrack?.[currentTrack.id];
+    return Array.isArray(saved) ? saved : [];
+  }
+
+  function setLyricsEmptyState(hasLyrics) {
+    $('#lyricsEmpty').hidden = hasLyrics;
+    $('#lyricsComposition').classList.toggle('has-lyrics', hasLyrics);
+    $('#lyricsStatus').textContent = hasLyrics
+      ? 'LYRICS SYNCED · THIS TRACK’S TIMED LYRICS ARE SAVED IN YOUR BROWSER'
+      : 'SYNCED LYRICS · IMPORT A TIMED .LRC FILE FOR THIS SONG';
+    if (!hasLyrics) {
+      $('#lyricPrevious').textContent = '';
+      $('#lyricCurrent').textContent = 'Let the words find their place.';
+      $('#lyricNext').textContent = '';
+      $('#repeatTop').textContent = 'WORDS WORDS WORDS WORDS';
+      $('#repeatBottom').textContent = 'a line at a time · a line at a time ·';
+      lyricLineIndex = -1;
+    }
+  }
+
+  function syncLyrics(currentTime) {
     if (!currentTrack || !$('#visualRoom').classList.contains('open')) return;
-    const duration = currentTrack.external ? (spotifyDuration || 120) : (audio.duration || 120);
-    const normalized = currentTime / duration;
-    const nextIndex = Math.floor((normalized * visualScenes.length * 1.5 + currentTime / 7) % visualScenes.length);
-    if (nextIndex === stageSceneIndex) return;
-    stageSceneIndex = nextIndex;
-    const scene = visualScenes[nextIndex];
-    const stack = $('#typeStack');
-    stack.classList.remove('changed', 'variant-1', 'variant-2');
-    void stack.offsetWidth;
-    stack.classList.add('changed', `variant-${nextIndex % 3}`);
-    $('#typeGhost').textContent = scene.ghost;
-    $('#typeMain').textContent = scene.main;
-    $('#typeTail').textContent = scene.tail;
-    $('#repeatTop').textContent = scene.top;
-    $('#repeatBottom').textContent = scene.bottom;
-    $('#typeStamp').innerHTML = scene.stamp;
+    activeLyrics = getTrackLyrics();
+    if (!activeLyrics.length) {
+      setLyricsEmptyState(false);
+      return;
+    }
+    setLyricsEmptyState(true);
+    let index = -1;
+    for (let i = 0; i < activeLyrics.length; i += 1) {
+      if (activeLyrics[i].time <= currentTime + 0.08) index = i;
+      else break;
+    }
+    if (index < 0) index = 0;
+    const current = activeLyrics[index];
+    const previous = activeLyrics[index - 1];
+    const next = activeLyrics[index + 1];
+    const line = $('#lyricCurrent');
+    const isNewLine = index !== lyricLineIndex || line.dataset.index !== String(index);
+    if (isNewLine) {
+      lyricLineIndex = index;
+      line.classList.remove('lyric-enter');
+      void line.offsetWidth;
+      line.classList.add('lyric-enter');
+      line.dataset.index = String(index);
+      $('#lyricPrevious').textContent = previous?.text || '';
+      $('#lyricNext').textContent = next?.text || '';
+      $('#repeatTop').textContent = `${current.text} · ${current.text} · ${current.text}`;
+      $('#repeatBottom').textContent = `${next?.text || current.text} · ${next?.text || current.text} ·`;
+      $('#lyricKicker').textContent = `VERSE ${String(index + 1).padStart(2, '0')}  /  ${currentTrack.title.toUpperCase()}`;
+    }
+    const wordItems = Array.isArray(current.words) && current.words.length
+      ? current.words
+      : current.text.split(/\s+/).filter(Boolean).map(text => ({ text, time: null }));
+    const nextTime = next ? next.time : current.time + 4.5;
+    const progress = Math.max(0, Math.min(0.98, (currentTime - current.time) / Math.max(0.8, nextTime - current.time)));
+    const visibleCount = wordItems[0]?.time !== null && wordItems[0]?.time !== undefined
+      ? Math.max(1, wordItems.filter(word => word.time <= currentTime + 0.03).length)
+      : Math.max(1, Math.min(wordItems.length, Math.ceil(progress * wordItems.length) + 1));
+    if (isNewLine || line.dataset.visibleCount !== String(visibleCount)) {
+      line.innerHTML = wordItems.map((word, wordIndex) => {
+        const classes = ['lyric-word'];
+        if (wordIndex < visibleCount) classes.push('is-visible');
+        if (wordIndex === visibleCount - 1) classes.push('is-current-word');
+        return `<span class="${classes.join(' ')}">${escapeHtml(word.text)}</span>`;
+      }).join(' ');
+      line.dataset.visibleCount = String(visibleCount);
+    }
+  }
+
+  function importTrackLyrics(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!currentTrack) return showToast('Choose a song before importing its lyrics.');
+    if (file.size > 500000) return showToast('This .LRC file is too large.');
+    const reader = new FileReader();
+    reader.onload = () => {
+      const parsed = parseLrc(reader.result);
+      if (!parsed.length) return showToast('No timed lyric lines found. Please choose a valid .LRC file.');
+      state.lyricsByTrack ||= {};
+      state.lyricsByTrack[currentTrack.id] = parsed;
+      saveState();
+      activeLyrics = parsed;
+      lyricLineIndex = -1;
+      syncLyrics(currentTrack.external ? spotifyPosition : audio.currentTime || 0);
+      showToast(`Synced lyrics added · ${parsed.length} lines`);
+    };
+    reader.onerror = () => showToast('Could not read this lyrics file.');
+    reader.readAsText(file);
   }
 
   function openVisualRoom() {
@@ -475,8 +583,8 @@
     $('#visualRoom').classList.add('open');
     $('#visualRoom').setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
-    stageSceneIndex = -1;
-    syncVisualScene(audio.currentTime || 0);
+    lyricLineIndex = -1;
+    updateProgress();
   }
 
   function closeVisualRoom() {
@@ -583,6 +691,13 @@
     $('#openCurrentStage').addEventListener('click', openVisualRoom);
     $('#stageButton').addEventListener('click', openVisualRoom);
     $('#closeStage').addEventListener('click', closeVisualRoom);
+    const openLyricsPicker = () => {
+      if (!currentTrack) return showToast('Choose a song before importing its lyrics.');
+      $('#lyricsFileInput').click();
+    };
+    $('#importLyricsBtn').addEventListener('click', openLyricsPicker);
+    $('#importLyricsTopBtn').addEventListener('click', openLyricsPicker);
+    $('#lyricsFileInput').addEventListener('change', importTrackLyrics);
     $('#createPlaylistBtn').addEventListener('click', createPlaylistDialog);
     $('#playlistForm').addEventListener('submit', saveNewPlaylist);
     $('#settingsBtn').addEventListener('click', openSettings);

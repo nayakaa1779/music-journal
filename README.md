@@ -52,6 +52,14 @@ Open `http://localhost:8000` in your browser. The website needs an internet conn
 7. Under **Build and deployment**, choose **Deploy from a branch**, select `main` and `/ (root)`, then save.
 8. Wait for GitHub Pages to publish the site. The public address will appear on the Pages settings screen.
 
+## Synced lyrics in the Listening Room
+
+- Open a track, enter **Visual room**, then choose **＋ LYRICS**.
+- Import a timed `.lrc` file for the currently selected track. The app reads standard timestamps such as `[00:12.34]` and displays the active line in a large editorial typography layout, with the previous/next lines softened in the background.
+- Lyrics are stored locally in that browser and associated with the track ID. They do not sync to other devices in this static version.
+- Standard LRC files sync by line and reveal their words progressively between timestamps. Enhanced LRC files with inline word timestamps can reveal words against their own timestamps.
+- Use lyrics files only when you have permission to use/display them. This first version does not scrape or bundle copyrighted lyrics. Automatic lyric lookup for every song requires a licensed lyrics provider and its API access.
+
 ## Notes
 
 - This is a static website; it does not need Node.js or a backend server.
