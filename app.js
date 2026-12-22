@@ -128,6 +128,9 @@
   let spotifyController = null;
   let spotifyTrackWaiting = null;
   let spotifyScriptRequested = false;
+  let spotifyFallbackTimer = null;
+  let spotifyEmbedReady = false;
+  let spotifyFallbackActive = false;
   let spotifyPosition = 0;
   let spotifyDuration = 0;
   let spotifyIsPaused = true;
@@ -413,37 +416,108 @@
     }
   }
 
+  function showDirectSpotifyEmbed(track, message = '') {
+    if (!track || currentTrack?.id !== track.id) return;
+    if (spotifyFallbackTimer) {
+      clearTimeout(spotifyFallbackTimer);
+      spotifyFallbackTimer = null;
+    }
+    if (spotifyController?.destroy) {
+      try { spotifyController.destroy(); } catch { /* The controller may already be detached. */ }
+    }
+    spotifyController = null;
+    spotifyEmbedReady = false;
+    spotifyFallbackActive = true;
+
+    const host = $('#spotifyEmbed');
+    host.innerHTML = '';
+    const trackId = track.spotifyId || String(track.id || '').replace(/^spotify-/, '');
+    const iframe = document.createElement('iframe');
+    iframe.title = `Spotify player — ${track.title} by ${track.artist}`;
+    iframe.src = `https://open.spotify.com/embed/track/${encodeURIComponent(trackId)}?utm_source=generator&theme=0`;
+    iframe.width = '100%';
+    iframe.height = '80';
+    iframe.loading = 'eager';
+    iframe.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+    iframe.setAttribute('allowfullscreen', '');
+    iframe.setAttribute('frameborder', '0');
+    iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+    host.appendChild(iframe);
+    $('#spotifyEmbedContainer').hidden = false;
+    $('#bottomPlayer').classList.add('spotify-mode');
+    setPlayingUI(false);
+    if (message) showToast(message);
+  }
+
+  function armSpotifyFallback(track) {
+    if (spotifyFallbackTimer) clearTimeout(spotifyFallbackTimer);
+    spotifyFallbackTimer = setTimeout(() => {
+      if (!spotifyEmbedReady && currentTrack?.id === track.id) {
+        showDirectSpotifyEmbed(track, 'Spotify player did not finish loading. Use the Play button in the player below.');
+      }
+    }, 6500);
+  }
+
   function loadSpotifyTrack(track) {
     spotifyTrackWaiting = track;
+    spotifyEmbedReady = false;
+    spotifyFallbackActive = false;
+    if (spotifyFallbackTimer) {
+      clearTimeout(spotifyFallbackTimer);
+      spotifyFallbackTimer = null;
+    }
     if (spotifyController?.destroy) {
       try { spotifyController.destroy(); } catch { /* Ignore stale iframe teardown. */ }
       spotifyController = null;
     }
     $('#spotifyEmbed').innerHTML = '';
+    $('#spotifyEmbedContainer').hidden = false;
+
     if (spotifyIframeApi) {
       createSpotifyController(track);
+      armSpotifyFallback(track);
       return;
     }
-    if (spotifyScriptRequested) return;
-    spotifyScriptRequested = true;
+
+    // The IFrame API calls this global once its script is ready.
     window.onSpotifyIframeApiReady = api => {
       spotifyIframeApi = api;
-      if (spotifyTrackWaiting) createSpotifyController(spotifyTrackWaiting);
+      if (spotifyTrackWaiting && currentTrack?.id === spotifyTrackWaiting.id) {
+        createSpotifyController(spotifyTrackWaiting);
+        armSpotifyFallback(spotifyTrackWaiting);
+      }
     };
-    const script = document.createElement('script');
-    script.src = 'https://open.spotify.com/embed/iframe-api/v1';
-    script.async = true;
-    script.onerror = () => showToast('Spotify Embed could not load. Check your internet connection.');
-    document.body.appendChild(script);
+
+    if (!spotifyScriptRequested) {
+      spotifyScriptRequested = true;
+      const script = document.createElement('script');
+      script.src = 'https://open.spotify.com/embed/iframe-api/v1';
+      script.async = true;
+      script.onerror = () => showDirectSpotifyEmbed(track, 'Spotify player API could not load. Use the official player below.');
+      document.body.appendChild(script);
+    }
+    // Fallback also covers the case where the script is blocked or the API callback never fires.
+    armSpotifyFallback(track);
   }
 
   function createSpotifyController(track) {
     const host = $('#spotifyEmbed');
     host.innerHTML = '';
     try {
-      spotifyIframeApi.createController(host, { uri: track.spotifyUrl, width: '100%', height: '80' }, controller => {
+      // The full https URL belongs in the `url` option; `uri` is for spotify:track:... URIs.
+      spotifyIframeApi.createController(host, { url: track.spotifyUrl, width: '100%', height: '80' }, controller => {
+        if (spotifyFallbackActive || currentTrack?.id !== track.id) {
+          try { controller.destroy(); } catch { /* Ignore a late stale controller. */ }
+          return;
+        }
         spotifyController = controller;
         controller.addListener('ready', () => {
+          spotifyEmbedReady = true;
+          spotifyFallbackActive = false;
+          if (spotifyFallbackTimer) {
+            clearTimeout(spotifyFallbackTimer);
+            spotifyFallbackTimer = null;
+          }
           $('#spotifyEmbedContainer').hidden = false;
         });
         controller.addListener('playback_started', () => {
@@ -461,7 +535,7 @@
       });
     } catch (error) {
       console.error('Could not create Spotify Embed:', error);
-      showToast('The Spotify player could not be created. Check the song link.');
+      showDirectSpotifyEmbed(track, 'Using Spotify’s official player. Press Play in the player below.');
     }
   }
 
@@ -545,7 +619,7 @@
   async function togglePlayback() {
     if (!currentTrack) return showToast('Search for a track to begin.');
     if (currentTrack.external && currentTrack.provider === 'spotify') {
-      if (!spotifyController) return showToast('Wait for the Spotify player to load.');
+      if (!spotifyController) return showToast(spotifyFallbackActive ? 'Press Play inside the Spotify player below.' : 'Spotify player is still loading.');
       try {
         if (spotifyIsPaused) await spotifyController.play();
         else await spotifyController.pause();
@@ -590,7 +664,7 @@
     $('#stageTime').textContent = formatTime(current);
     $('#stageDuration').textContent = formatTime(duration);
     $('#stageProgressFill').style.width = `${percentage}%`;
-    syncLyrics(current);
+    if (!(currentTrack?.external && currentTrack.provider === 'spotify')) syncLyrics(current);
   }
 
   function parseLrc(source) {
@@ -624,7 +698,7 @@
   }
 
   function getTrackLyrics() {
-    if (!currentTrack) return [];
+    if (!currentTrack || (currentTrack.external && currentTrack.provider === 'spotify')) return [];
     const saved = state.lyricsByTrack?.[currentTrack.id];
     return Array.isArray(saved) ? saved : [];
   }
@@ -666,6 +740,12 @@
 
   async function fetchSyncedLyrics(track, force = false) {
     if (!track) return;
+    if (track.external && track.provider === 'spotify') {
+      activeLyrics = [];
+      setLyricsEmptyState(false, 'SPOTIFY EMBED · SYNCED LYRICS NOT AVAILABLE IN THIS MODE');
+      $('#lyricsEmptyCopy').textContent = 'Spotify playback stays inside the official Spotify player. This mode does not pair Spotify audio with third-party lyric or visual streams. Use a separately licensed audio track for synchronized typography.';
+      return;
+    }
     const cached = state.lyricsByTrack?.[track.id];
     if (!force && Array.isArray(cached) && cached.length) {
       activeLyrics = cached;
@@ -1017,6 +1097,8 @@
   }
 
   function initialize() {
+    // Persist repaired legacy artist credits, e.g. old placeholder 'Arif Project'.
+    saveState();
     renderHomePlaylists();
     renderHomeRecent();
     bindEvents();

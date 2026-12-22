@@ -22,7 +22,9 @@ Older local browser data that used `Arif Project` as a placeholder is migrated o
 
 ## Music and lyrics
 
-Spotify tracks play through the official Spotify Embed. Audius can provide search/streaming for independent catalogue tracks; the app only shows the best exact metadata match rather than filling the screen with unrelated search results. Synced lyrics are looked up through LRCLIB when available. Lyrics availability and rights vary by song; no lyrics are invented when a match is not found.
+Spotify tracks play through the official Spotify Embed. The app uses the official Embed iFrame API with the full Spotify URL in its `url` option. If the API does not initialize, it falls back to Spotify's standard embedded iframe so the selected track still appears. Use the Play control inside that official player when the fallback is active.
+
+Audius can provide search/streaming for independent catalogue tracks; the app only shows the best exact metadata match rather than filling the screen with unrelated search results. Synced-lyrics lookup is kept separate from Spotify playback; do not pair Spotify audio with third-party lyric or visual streams. For synchronized typography, use audio and lyric assets with the required permissions.
 
 ## Notes
 
