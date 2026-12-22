@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eee7dc">
+  <meta name="description" content="Music Journal — a quiet place to listen, feel, and remember.">
+  <title>Music Journal — Good Music, Good Memories</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="paper-noise" aria-hidden="true"></div>
+  <div class="app-frame">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#home" aria-label="Music Journal home">
+        <span class="brand-name">Music<br><em>Journal</em></span><span class="brand-spark">✳</span>
+      </a>
+
+      <nav class="primary-nav" aria-label="Main navigation">
+        <button class="nav-item active" data-view="home"><span class="nav-icon">⌂</span><span>Home</span></button>
+        <button class="nav-item" data-view="search"><span class="nav-icon">⌕</span><span>Search</span></button>
+        <button class="nav-item" data-view="library"><span class="nav-icon">▤</span><span>Your Library</span></button>
+        <button class="nav-item" data-view="liked"><span class="nav-icon">♡</span><span>Liked Songs</span></button>
+      </nav>
+
+      <div class="sidebar-rule"></div>
+      <button class="nav-item create-playlist" id="createPlaylistBtn"><span class="nav-icon plus-icon">＋</span><span>Create Playlist</span></button>
+
+      <div class="sidebar-playlists" id="sidebarPlaylists" aria-label="Your playlists"></div>
+
+      <div class="sidebar-note">
+        <span class="note-star">✧</span>
+        <p>Music is a journal<br>of our own stories.</p>
+        <span class="note-line"></span>
+      </div>
+      <button class="settings-link" id="settingsBtn"><span>⚙</span> Music settings</button>
+    </aside>
+
+    <div class="main-column">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenu" aria-label="Open menu">☰</button>
+        <form class="top-search" id="globalSearchForm" role="search">
+          <span class="search-symbol">⌕</span>
+          <input id="globalSearch" type="search" placeholder="Search for songs, artists, or playlists..." autocomplete="off" aria-label="Search music">
+          <kbd>Enter</kbd>
+        </form>
+        <div class="top-actions">
+          <span class="edition-label">AN EDITION OF FEELINGS</span>
+          <button class="top-icon" id="quickSettings" aria-label="Settings" title="Settings">⚙</button>
+          <div class="profile-dot" aria-label="Music Journal profile">M</div>
+        </div>
+      </header>
+
+      <main class="content" id="content">
+        <!-- HOME -->
+        <section class="page-view active" id="homeView" data-page="home">
+          <div class="hero-layout">
+            <div class="hero-copy">
+              <p class="eyebrow"><span class="eyebrow-line"></span> A LITTLE SPACE FOR SOUND <span class="eyebrow-line"></span></p>
+              <p class="welcome-line">Welcome to<br><em>Music Journal</em></p>
+              <h1>Good<br><em>Music.</em></h1>
+              <p class="hero-subtitle">A place to listen, feel,<br>and remember.</p>
+              <div class="hero-actions">
+                <button class="button-dark" id="discoverBtn">Discover music <span>↗</span></button>
+                <button class="text-button" id="openStageFromHero">Enter listening room <span>→</span></button>
+              </div>
+              <span class="hero-index">VOL. 01 &nbsp; — &nbsp; THE SOUND OF YOU</span>
+            </div>
+
+            <div class="hero-art-wrap" aria-hidden="true">
+              <div class="tape tape-one"></div>
+              <div class="hero-art">
+                <div class="hero-art-sky"></div>
+                <div class="hero-art-sun"></div>
+                <div class="hero-art-hill hill-back"></div>
+                <div class="hero-art-hill hill-front"></div>
+                <div class="hero-art-grain"></div>
+                <div class="art-caption">a memory<br>in motion</div>
+                <div class="art-vertical">SOUNDS LIKE HOME · 001</div>
+              </div>
+              <div class="orbit orbit-one"></div>
+              <div class="orbit orbit-two"></div>
+              <span class="hero-sparkle">✳</span>
+              <span class="hero-caption">FIG. 01 &nbsp; / &nbsp; A QUIET MOMENT</span>
+            </div>
+
+            <aside class="now-card" aria-label="Now playing">
+              <div class="card-topline"><span>Now Playing</span><span class="wave-mark">〰</span></div>
+              <div class="now-main">
+                <div class="cover-art cover-main" id="nowCover"><span class="cover-orbit"></span><span class="cover-word">slow<br>days</span></div>
+                <div class="now-meta">
+                  <p class="now-kicker">YOUR CURRENT SOUND</p>
+                  <h2 id="nowTitle">A song for<br>this moment</h2>
+                  <p id="nowArtist">Choose something to play</p>
+                  <button class="now-more" id="openCurrentStage">Open visual room ↗</button>
+                </div>
+              </div>
+              <div class="now-progress"><span id="nowProgressFill"></span></div>
+              <div class="now-times"><span id="nowCurrent">0:00</span><span id="nowDuration">0:00</span></div>
+              <div class="now-controls">
+                <button class="subtle-control" id="shuffleBtn" title="Shuffle" aria-label="Shuffle">⤨</button>
+                <button class="subtle-control" id="previousBtn" title="Previous" aria-label="Previous">|◀</button>
+                <button class="play-circle" id="mainPlayBtn" title="Play" aria-label="Play">▶</button>
+                <button class="subtle-control" id="nextBtn" title="Next" aria-label="Next">▶|</button>
+                <button class="subtle-control" id="repeatBtn" title="Repeat" aria-label="Repeat">↻</button>
+              </div>
+            </aside>
+          </div>
+
+          <section class="section-block recently-section">
+            <div class="section-heading"><div><span class="section-number">01</span><h2>Recently played</h2></div><button class="see-all" data-view="library">Your library <span>→</span></button></div>
+            <div class="recent-grid" id="recentGrid">
+              <button class="recent-card recent-visual visual-sky" data-suggestion="dreamy indie">
+                <span class="recent-art art-cloud"><i></i><b></b></span><span class="recent-title">Dreamy Indie</span><span class="recent-subtitle">soft sounds, slow mornings</span>
+              </button>
+              <button class="recent-card recent-visual visual-plant" data-suggestion="lofi chill">
+                <span class="recent-art art-shadow"><i></i><b></b></span><span class="recent-title">Quiet Corners</span><span class="recent-subtitle">a little room to breathe</span>
+              </button>
+              <button class="recent-card recent-visual visual-sunset" data-suggestion="acoustic mellow">
+                <span class="recent-art art-sunset"><i></i><b></b></span><span class="recent-title">Afterglow</span><span class="recent-subtitle">songs for the way home</span>
+              </button>
+              <button class="recent-card recent-visual visual-night" data-suggestion="ambient night">
+                <span class="recent-art art-night"><i></i><b></b></span><span class="recent-title">Night Notes</span><span class="recent-subtitle">for thoughts after midnight</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="section-block lower-home-grid">
+            <div class="mood-column">
+              <div class="section-heading"><div><span class="section-number">02</span><h2>Choose a feeling</h2></div><span class="heading-note">A SOUNDTRACK FOR EVERY PAGE</span></div>
+              <div class="mood-list">
+                <button class="mood-row" data-suggestion="indie folk mellow"><span class="mood-number">A.</span><span class="mood-title">A little nostalgia</span><span class="mood-desc">old days, familiar places</span><span class="mood-arrow">↗</span></button>
+                <button class="mood-row" data-suggestion="dream pop chill"><span class="mood-number">B.</span><span class="mood-title">Somewhere in between</span><span class="mood-desc">soft edges, blurry nights</span><span class="mood-arrow">↗</span></button>
+                <button class="mood-row" data-suggestion="acoustic peaceful"><span class="mood-number">C.</span><span class="mood-title">A slower Sunday</span><span class="mood-desc">take your time today</span><span class="mood-arrow">↗</span></button>
+                <button class="mood-row" data-suggestion="ambient instrumental"><span class="mood-number">D.</span><span class="mood-title">Words left unsaid</span><span class="mood-desc">quiet things, loud feelings</span><span class="mood-arrow">↗</span></button>
+              </div>
+            </div>
+            <div class="playlist-column">
+              <div class="section-heading"><div><span class="section-number">03</span><h2>Little collections</h2></div><button class="see-all" data-view="library">See all <span>→</span></button></div>
+              <div id="homePlaylistList" class="home-playlist-list"></div>
+            </div>
+          </section>
+
+          <footer class="page-footer"><span>© MUSIC JOURNAL</span><span>MADE FOR THE MOMENTS BETWEEN SONGS</span><span>01 — 04</span></footer>
+        </section>
+
+        <!-- SEARCH -->
+        <section class="page-view" id="searchView" data-page="search" hidden>
+          <div class="inner-page-header">
+            <p class="eyebrow">THE SOUND LIBRARY / 01</p>
+            <h1>Find your<br><em>next feeling.</em></h1>
+            <p>Search the open music catalogue, discover independent artists, and save sounds to your own little collections.</p>
+          </div>
+          <form class="big-search" id="searchForm">
+            <span>⌕</span><input id="searchInput" type="search" placeholder="Try an artist, a song, or a mood..." autocomplete="off"><button type="submit">Search <span>↗</span></button>
+          </form>
+          <div class="search-tools"><span>OPEN CATALOGUE · POWERED BY AUDIUS</span><div class="search-tool-actions"><button id="addSpotifyBtn" class="text-button">＋ Add a Spotify song</button><button id="addExternalHint" class="text-button">Search official platforms <span>↗</span></button></div></div>
+          <div class="external-searches" id="externalSearches" hidden>
+            <a id="spotifySearchLink" target="_blank" rel="noopener">Spotify ↗</a>
+            <a id="appleSearchLink" target="_blank" rel="noopener">Apple Music ↗</a>
+            <a id="youtubeSearchLink" target="_blank" rel="noopener">YouTube Music ↗</a>
+            <p>These links open each service's official search. Music Journal does not copy or download protected audio.</p>
+          </div>
+          <div class="results-heading"><div><span class="section-number">RESULTS</span><h2 id="resultsTitle">A few sounds to begin with</h2></div><span id="resultsCount" class="results-count">DISCOVER</span></div>
+          <div class="results-grid" id="searchResults">
+            <div class="search-empty"><span class="empty-mark">✳</span><h3>What are you in the mood for?</h3><p>Search a song or artist above. You can also try one of these starting points.</p><div class="suggestion-chips"><button data-suggest="chill indie">chill indie</button><button data-suggest="dream pop">dream pop</button><button data-suggest="lofi beats">lofi beats</button><button data-suggest="acoustic">acoustic</button></div></div>
+          </div>
+        </section>
+
+        <!-- LIBRARY -->
+        <section class="page-view" id="libraryView" data-page="library" hidden>
+          <div class="inner-page-header library-header"><p class="eyebrow">YOUR PERSONAL ARCHIVE / 02</p><h1>Your little<br><em>library.</em></h1><p>Every song you save becomes a page in your collection.</p></div>
+          <div class="library-tabs"><button class="library-tab active" data-library-tab="playlists">Playlists</button><button class="library-tab" data-library-tab="saved">Saved tracks</button></div>
+          <div id="libraryContent" class="library-content"></div>
+        </section>
+
+        <!-- LIKED -->
+        <section class="page-view" id="likedView" data-page="liked" hidden>
+          <div class="inner-page-header"><p class="eyebrow">KEEP CLOSE / 03</p><h1>Liked<br><em>sounds.</em></h1><p>The tracks you want to come back to.</p></div>
+          <div id="likedContent" class="library-content"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mini player -->
+  <section class="bottom-player" id="bottomPlayer" aria-label="Music player">
+    <div class="player-track">
+      <div class="player-cover" id="playerCover"><span>MJ</span></div>
+      <div class="player-track-meta"><strong id="playerTitle">Nothing playing yet</strong><span id="playerArtist">Choose a sound to begin</span></div>
+      <button class="like-current" id="likeCurrentBtn" title="Like this track" aria-label="Like this track">♡</button>
+    </div>
+    <div class="player-center">
+      <div class="spotify-embed-container" id="spotifyEmbedContainer" hidden><div id="spotifyEmbed"></div></div>
+      <div class="player-controls">
+        <button id="playerShuffle" class="player-small" aria-label="Shuffle">⤨</button>
+        <button id="playerPrevious" class="player-small" aria-label="Previous">|◀</button>
+        <button id="playerPlay" class="player-play" aria-label="Play">▶</button>
+        <button id="playerNext" class="player-small" aria-label="Next">▶|</button>
+        <button id="playerRepeat" class="player-small" aria-label="Repeat">↻</button>
+      </div>
+      <div class="player-timeline"><span id="playerCurrent">0:00</span><input id="seekBar" type="range" min="0" max="100" value="0" aria-label="Track progress"><span id="playerDuration">0:00</span></div>
+    </div>
+    <div class="player-right"><button id="stageButton" class="stage-button" title="Open kinetic typography">Aa <span>Visual room</span></button><span class="volume-glyph">◖))</span><input id="volumeBar" type="range" min="0" max="1" step="0.01" value="0.75" aria-label="Volume"></div>
+  </section>
+
+  <!-- Kinetic typography listening room -->
+  <section class="visual-room" id="visualRoom" aria-hidden="true">
+    <div class="visual-room-top"><span>ＭＵＳＩＣ ＪＯＵＲＮＡＬ &nbsp; / &nbsp; LISTENING ROOM</span><button id="closeStage" aria-label="Close listening room">×</button></div>
+    <div class="visual-room-meta"><span id="stageTrackLabel">NOW PLAYING</span><span id="stageArtistLabel">A SOUND IN MOTION</span></div>
+    <div class="type-canvas" id="typeCanvas">
+      <div class="type-repeat repeat-top" id="repeatTop">somewhere somewhere somewhere somewhere</div>
+      <div class="type-repeat repeat-bottom" id="repeatBottom">a little longer · a little longer ·</div>
+      <div class="type-side side-left">FEEL &nbsp; MORE &nbsp; THAN &nbsp; WORDS</div>
+      <div class="type-side side-right">VOL. 01 — SOUND STUDY</div>
+      <div class="type-stack" id="typeStack">
+        <span class="type-line type-ghost" id="typeGhost">slow down</span>
+        <span class="type-line type-main" id="typeMain">stay</span>
+        <span class="type-line type-tail" id="typeTail">a little longer.</span>
+      </div>
+      <div class="type-stamp" id="typeStamp">A VISUAL POEM<br>MADE OF MOTION</div>
+    </div>
+    <div class="visual-room-bottom">
+      <div class="stage-track"><strong id="stageTrackTitle">Nothing playing</strong><span id="stageTrackArtist">Choose a track first</span></div>
+      <div class="stage-controls"><button id="stagePrev">|◀</button><button id="stagePlay" class="stage-main-play">▶</button><button id="stageNext">▶|</button></div>
+      <div class="stage-progress"><span id="stageTime">0:00</span><div class="stage-progress-track"><span id="stageProgressFill"></span></div><span id="stageDuration">0:00</span></div>
+    </div>
+    <p class="stage-disclaimer">ORIGINAL TYPOGRAPHIC PHRASES · NOT THE SONG'S LYRICS</p>
+  </section>
+
+  <!-- Dialogs -->
+  <dialog class="app-dialog" id="playlistDialog">
+    <form method="dialog" id="playlistForm">
+      <button class="dialog-close" value="cancel" aria-label="Close">×</button>
+      <p class="eyebrow">MAKE A NEW COLLECTION</p><h2>A new chapter.</h2><label for="playlistName">Playlist name</label><input id="playlistName" maxlength="40" required placeholder="e.g. Songs for the drive home"><label for="playlistDescription">A little note (optional)</label><input id="playlistDescription" maxlength="80" placeholder="What does this collection feel like?"><div class="dialog-actions"><button class="button-quiet" value="cancel">Cancel</button><button class="button-dark" id="savePlaylistBtn" value="default">Create playlist <span>↗</span></button></div>
+    </form>
+  </dialog>
+
+  <dialog class="app-dialog" id="settingsDialog">
+    <form method="dialog" id="settingsForm">
+      <button class="dialog-close" value="cancel" aria-label="Close">×</button>
+      <p class="eyebrow">CONNECT THE CATALOGUE</p><h2>Music settings.</h2><p class="dialog-copy">Music Journal uses Audius to search and stream tracks from its open catalogue. Add your free API key for reliable access and higher request limits. The key stays in this browser.</p>
+      <label for="apiKeyInput">Audius API key</label><input id="apiKeyInput" type="password" autocomplete="off" placeholder="Paste your API key here"><p class="tiny-help">Get a key from <a href="https://api.audius.co/plans" target="_blank" rel="noopener">Audius Developer API Plans ↗</a>. An API key is designed to be used in browser apps; do not paste a Bearer token or secret.</p>
+      <div class="dialog-actions"><button class="button-quiet" id="clearApiKey" type="button">Clear key</button><button class="button-dark" id="saveApiKey" value="default">Save settings <span>↗</span></button></div>
+    </form>
+  </dialog>
+
+
+  <dialog class="app-dialog" id="spotifyDialog">
+    <form method="dialog" id="spotifyForm">
+      <button class="dialog-close" value="cancel" aria-label="Close">×</button>
+      <p class="eyebrow">BRING A SONG INTO YOUR JOURNAL</p><h2>Add from Spotify.</h2>
+      <p class="dialog-copy">Search for a song in Spotify, choose <b>Share → Copy link to song</b>, then paste it here. The official Spotify player will handle playback; Music Journal will animate its typography from the playback position.</p>
+      <label for="spotifyTitle">Song title</label><input id="spotifyTitle" maxlength="100" required placeholder="Last Night on Earth">
+      <label for="spotifyArtist">Artist</label><input id="spotifyArtist" maxlength="100" required placeholder="wave to earth">
+      <label for="spotifyUrl">Spotify song link</label><input id="spotifyUrl" type="url" required placeholder="https://open.spotify.com/track/...">
+      <div class="dialog-actions"><button class="button-quiet" value="cancel">Cancel</button><button class="button-dark" id="saveSpotifyTrack" value="default">Add to my music <span>↗</span></button></div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <audio id="audioPlayer" preload="none" crossorigin="anonymous"></audio>
+  <script src="app.js"></script>
+</body>
+</html>
