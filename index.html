@@ -112,18 +112,11 @@
 
           <section class="section-block recently-section">
             <div class="section-heading"><div><span class="section-number">01</span><h2>Recently played</h2></div><button class="see-all" data-view="library">Your library <span>→</span></button></div>
-            <div class="recent-grid" id="recentGrid">
-              <button class="recent-card recent-visual visual-sky" data-suggestion="dreamy indie">
-                <span class="recent-art art-cloud"><i></i><b></b></span><span class="recent-title">Dreamy Indie</span><span class="recent-subtitle">soft sounds, slow mornings</span>
-              </button>
-              <button class="recent-card recent-visual visual-plant" data-suggestion="lofi chill">
-                <span class="recent-art art-shadow"><i></i><b></b></span><span class="recent-title">Quiet Corners</span><span class="recent-subtitle">a little room to breathe</span>
-              </button>
-              <button class="recent-card recent-visual visual-sunset" data-suggestion="acoustic mellow">
-                <span class="recent-art art-sunset"><i></i><b></b></span><span class="recent-title">Afterglow</span><span class="recent-subtitle">songs for the way home</span>
-              </button>
-              <button class="recent-card recent-visual visual-night" data-suggestion="ambient night">
-                <span class="recent-art art-night"><i></i><b></b></span><span class="recent-title">Night Notes</span><span class="recent-subtitle">for thoughts after midnight</span>
+            <div class="recent-grid single-track" id="recentGrid">
+              <button class="recent-card recent-real-card" data-action="find-first-song">
+                <span class="recent-real-cover">♫</span>
+                <span class="recent-title">Your first song</span>
+                <span class="recent-subtitle">Search and play one track to begin.</span>
               </button>
             </div>
           </section>
@@ -152,12 +145,12 @@
           <div class="inner-page-header">
             <p class="eyebrow">THE SOUND LIBRARY / 01</p>
             <h1>Find your<br><em>next feeling.</em></h1>
-            <p>Search the open music catalogue, discover independent artists, and save sounds to your own little collections.</p>
+            <p>Find one exact song, check its original artist, and save it to your own little collections.</p>
           </div>
           <form class="big-search" id="searchForm">
             <span>⌕</span><input id="searchInput" type="search" placeholder="Try an artist, a song, or a mood..." autocomplete="off"><button type="submit">Search <span>↗</span></button>
           </form>
-          <div class="search-tools"><span>OPEN CATALOGUE · POWERED BY AUDIUS</span><div class="search-tool-actions"><button id="addSpotifyBtn" class="text-button">＋ Add a Spotify song</button><button id="addExternalHint" class="text-button">Search official platforms <span>↗</span></button></div></div>
+          <div class="search-tools"><span>ONE MATCH AT A TIME · ORIGINAL ARTIST CREDITS</span><div class="search-tool-actions"><button id="addSpotifyBtn" class="text-button">＋ Add a Spotify song</button><button id="addExternalHint" class="text-button">Search official platforms <span>↗</span></button></div></div>
           <div class="external-searches" id="externalSearches" hidden>
             <a id="spotifySearchLink" target="_blank" rel="noopener">Spotify ↗</a>
             <a id="appleSearchLink" target="_blank" rel="noopener">Apple Music ↗</a>
@@ -210,7 +203,7 @@
   <!-- Kinetic typography listening room -->
   <section class="visual-room" id="visualRoom" aria-hidden="true">
     <div class="visual-room-top"><span>ＭＵＳＩＣ ＪＯＵＲＮＡＬ &nbsp; / &nbsp; LISTENING ROOM</span><button id="closeStage" aria-label="Close listening room">×</button></div>
-    <div class="visual-room-meta"><span id="stageTrackLabel">NOW PLAYING</span><button class="lyrics-import-top" id="importLyricsTopBtn" type="button">＋ LYRICS</button><span class="stage-brand-label">SPOTIFY NAYAKA</span></div>
+    <div class="visual-room-meta"><span id="stageTrackLabel">NOW PLAYING</span><button class="lyrics-import-top" id="findLyricsTopBtn" type="button">FIND LYRICS</button><span class="stage-brand-label">SPOTIFY NAYAKA</span></div>
     <div class="type-canvas" id="typeCanvas">
       <div class="type-repeat repeat-top" id="repeatTop">somewhere somewhere somewhere somewhere</div>
       <div class="type-repeat repeat-bottom" id="repeatBottom">a little longer · a little longer ·</div>
@@ -226,9 +219,8 @@
         <div class="lyrics-empty" id="lyricsEmpty">
           <span class="lyrics-empty-mark">✳</span>
           <p class="lyrics-empty-title">Bring the words<br><em>into the room.</em></p>
-          <p class="lyrics-empty-copy">Add a timed .LRC file for this song. The lines will unfold with the music.</p>
-          <button class="lyrics-import-button" id="importLyricsBtn" type="button">＋ Import synced lyrics</button>
-          <input id="lyricsFileInput" type="file" accept=".lrc,text/plain" hidden>
+          <p class="lyrics-empty-copy" id="lyricsEmptyCopy">We are looking for timed lyrics for this song. They will appear here when a match is available.</p>
+          <button class="lyrics-import-button" id="findLyricsBtn" type="button">Find synced lyrics</button>
         </div>
       </div>
       <div class="type-stamp" id="typeStamp">SPOTIFY NAYAKA<br>LYRIC JOURNAL</div>
@@ -238,7 +230,7 @@
       <div class="stage-controls"><button id="stagePrev">|◀</button><button id="stagePlay" class="stage-main-play">▶</button><button id="stageNext">▶|</button></div>
       <div class="stage-progress"><span id="stageTime">0:00</span><div class="stage-progress-track"><span id="stageProgressFill"></span></div><span id="stageDuration">0:00</span></div>
     </div>
-    <p class="stage-disclaimer" id="lyricsStatus">SYNCED LYRICS · IMPORT A TIMED .LRC FILE FOR THIS SONG</p>
+    <p class="stage-disclaimer" id="lyricsStatus">LYRICS · SEARCHING THE SYNCED LYRICS LIBRARY</p>
   </section>
 
   <!-- Dialogs -->
@@ -264,8 +256,8 @@
       <button class="dialog-close" value="cancel" aria-label="Close">×</button>
       <p class="eyebrow">BRING A SONG INTO YOUR JOURNAL</p><h2>Add from Spotify.</h2>
       <p class="dialog-copy">Search for a song in Spotify, choose <b>Share → Copy link to song</b>, then paste it here. The official Spotify player will handle playback; Music Journal will animate its typography from the playback position.</p>
-      <label for="spotifyTitle">Song title</label><input id="spotifyTitle" maxlength="100" required placeholder="Last Night on Earth">
-      <label for="spotifyArtist">Artist</label><input id="spotifyArtist" maxlength="100" required placeholder="wave to earth">
+      <label for="spotifyTitle">Song title</label><input id="spotifyTitle" maxlength="100" required placeholder="Strawberry Champagne">
+      <label for="spotifyArtist">Original artist</label><input id="spotifyArtist" maxlength="100" required placeholder="Dept"><p class="tiny-help">For verified tracks already in the Music Journal catalogue, the original title and artist are filled automatically. For other Spotify links, enter the artist exactly as displayed on Spotify.</p>
       <label for="spotifyUrl">Spotify song link</label><input id="spotifyUrl" type="url" required placeholder="https://open.spotify.com/track/...">
       <div class="dialog-actions"><button class="button-quiet" value="cancel">Cancel</button><button class="button-dark" id="saveSpotifyTrack" value="default">Add to my music <span>↗</span></button></div>
     </form>

@@ -8,6 +8,95 @@
   const STATE_STORAGE = 'musicJournal.state.v1';
   const audio = $('#audioPlayer');
 
+  // Exact Spotify tracks users have asked to find. These entries use the
+  // canonical title and performing artist, never the website's brand name.
+  const knownSpotifyTracks = [
+    {
+      id: 'spotify-5V02ItrZKBi8aGjKrKJpFa',
+      spotifyId: '5V02ItrZKBi8aGjKrKJpFa',
+      title: 'Strawberry Champagne',
+      artist: 'Dept',
+      duration: 182,
+      source: 'Spotify',
+      provider: 'spotify',
+      spotifyUrl: 'https://open.spotify.com/track/5V02ItrZKBi8aGjKrKJpFa',
+      permalink: 'https://open.spotify.com/track/5V02ItrZKBi8aGjKrKJpFa',
+      external: true,
+      streamUrl: '',
+      artwork: ''
+    },
+    {
+      id: 'spotify-5mtTAScDytxMMqZj14NmlN',
+      spotifyId: '5mtTAScDytxMMqZj14NmlN',
+      title: 'love.',
+      artist: 'wave to earth',
+      duration: 307,
+      source: 'Spotify',
+      provider: 'spotify',
+      spotifyUrl: 'https://open.spotify.com/track/5mtTAScDytxMMqZj14NmlN',
+      permalink: 'https://open.spotify.com/track/5mtTAScDytxMMqZj14NmlN',
+      external: true,
+      streamUrl: '',
+      artwork: ''
+    }
+  ];
+  const spotifyTrackById = new Map(knownSpotifyTracks.map(track => [track.spotifyId, track]));
+  const placeholderArtists = /^(arif project|spotify nayaka|unknown artist|artist)$/i;
+
+  function repairTrackMetadata(input) {
+    if (!input || typeof input !== 'object') return input;
+    const track = { ...input };
+    const spotifyUrl = track.spotifyUrl || track.permalink || '';
+    const spotifyId = String(track.id || '').replace(/^spotify-/, '')
+      || (spotifyUrl.match(/\/track\/([A-Za-z0-9]+)/) || [])[1] || '';
+    const known = spotifyTrackById.get(spotifyId);
+    if (known) return { ...track, ...known, artwork: track.artwork || known.artwork };
+
+    const combined = String(track.title || '').match(/^(.*?)\s*[–—-]\s*(wave to earth|dept)$/i);
+    if (combined && placeholderArtists.test(String(track.artist || ''))) {
+      track.title = combined[1].trim();
+      track.artist = /^dept$/i.test(combined[2]) ? 'Dept' : 'wave to earth';
+    } else if (placeholderArtists.test(String(track.artist || ''))) {
+      const lowerTitle = String(track.title || '').toLowerCase();
+      if (lowerTitle.includes('strawberry champagne')) {
+        track.title = 'Strawberry Champagne';
+        track.artist = 'Dept';
+      } else if (lowerTitle === 'love.' || lowerTitle.startsWith('love. ')) {
+        track.title = 'love.';
+        track.artist = 'wave to earth';
+      } else {
+        track.artist = 'Unknown artist';
+      }
+    }
+    return track;
+  }
+
+  function repairTrackList(list) {
+    return Array.isArray(list) ? list.map(repairTrackMetadata).filter(Boolean) : [];
+  }
+
+  function findKnownSpotifyTrack(query) {
+    const q = cleanMatchText(query);
+    const stopWords = new Set(['the', 'a', 'an', 'song', 'lagu', 'by', 'from', 'dari', 'oleh']);
+    const terms = q.split(/\s+/).filter(term => term && !stopWords.has(term));
+    if (!terms.length) return null;
+    return knownSpotifyTracks.find(track => {
+      const haystack = cleanMatchText(`${track.title} ${track.artist}`);
+      return terms.every(term => haystack.includes(term));
+    }) || null;
+  }
+
+  async function addSpotifyArtwork(track) {
+    try {
+      const response = await fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(track.spotifyUrl)}`);
+      if (!response.ok) return track;
+      const data = await response.json();
+      return { ...track, artwork: data.thumbnail_url || track.artwork || '' };
+    } catch {
+      return track;
+    }
+  }
+
   const defaultPlaylists = [
     { id: 'late-night', name: 'Late Night Thoughts', description: 'a playlist for overthinkers', tracks: [] },
     { id: 'dreamy-days', name: 'Dreamy Days', description: 'soft songs for a better tomorrow', tracks: [] },
@@ -30,6 +119,8 @@
   let searchTimer = null;
   let toastTimer = null;
   let activeLyrics = [];
+  const lyricsRequests = new Map();
+  const lyricsMisses = new Set();
   let lyricLineIndex = -1;
   let repeatOne = false;
   let shuffle = false;
@@ -44,10 +135,13 @@
   function loadState() {
     try {
       const parsed = JSON.parse(localStorage.getItem(STATE_STORAGE) || '{}');
+      const playlists = Array.isArray(parsed.playlists) && parsed.playlists.length
+        ? parsed.playlists.map(playlist => ({ ...playlist, tracks: repairTrackList(playlist.tracks) }))
+        : structuredClone(defaultPlaylists);
       return {
-        playlists: Array.isArray(parsed.playlists) && parsed.playlists.length ? parsed.playlists : structuredClone(defaultPlaylists),
-        liked: Array.isArray(parsed.liked) ? parsed.liked : [],
-        recent: Array.isArray(parsed.recent) ? parsed.recent : [],
+        playlists,
+        liked: repairTrackList(parsed.liked),
+        recent: repairTrackList(parsed.recent),
         lyricsByTrack: parsed.lyricsByTrack && typeof parsed.lyricsByTrack === 'object' ? parsed.lyricsByTrack : {}
       };
     } catch {
@@ -143,7 +237,7 @@
     target.innerHTML = tracks.map((track, index) => `
       <article class="track-result" data-track-id="${escapeHtml(track.id)}">
         ${artworkMarkup(track)}
-        <div class="track-info"><strong title="${escapeHtml(track.title)}">${escapeHtml(track.title)}</strong><small>${escapeHtml(track.artist)} · ${escapeHtml(track.source || 'Audius')}</small></div>
+        <div class="track-info"><strong title="${escapeHtml(track.title)}">${escapeHtml(track.title)}</strong><small>${escapeHtml(track.artist)} · ${escapeHtml(track.source || 'Audius')}${track.permalink ? ` · <a href="${escapeHtml(track.permalink)}" target="_blank" rel="noopener">Open source ↗</a>` : ''}</small></div>
         <div class="track-actions">
           <button class="track-action primary" data-action="play" data-index="${index}" aria-label="Play ${escapeHtml(track.title)}" title="Play">▶</button>
           <button class="track-action" data-action="add" data-index="${index}" aria-label="Add ${escapeHtml(track.title)} to playlist" title="Add to playlist">＋</button>
@@ -165,6 +259,22 @@
     if (view === 'liked') renderLiked();
     if (view === 'search') setTimeout(() => $('#searchInput').focus(), 80);
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function renderHomeRecent() {
+    const target = $('#recentGrid');
+    if (!target) return;
+    const track = state.recent[0] ? repairTrackMetadata(state.recent[0]) : null;
+    if (!track) {
+      target.classList.add('single-track');
+      target.innerHTML = `<button class="recent-card recent-real-card" data-action="find-first-song"><span class="recent-real-cover">♫</span><span class="recent-title">Your first song</span><span class="recent-subtitle">Search and play one track to begin.</span></button>`;
+      return;
+    }
+    const cover = track.artwork
+      ? `<img class="recent-real-cover" src="${escapeHtml(track.artwork)}" alt="${escapeHtml(track.title)} cover" loading="lazy">`
+      : `<span class="recent-real-cover">♫</span>`;
+    target.classList.add('single-track');
+    target.innerHTML = `<button class="recent-card recent-real-card" data-action="play-recent">${cover}<span class="recent-title">${escapeHtml(track.title)}</span><span class="recent-subtitle">${escapeHtml(track.artist)}</span></button>`;
   }
 
   function renderHomePlaylists() {
@@ -250,16 +360,20 @@
 
   async function playTrack(track, list = []) {
     if (!track) return showToast('Choose a track first.');
+    track = repairTrackMetadata(track);
     currentTrack = track;
-    queue = list.length ? list : [track];
+    queue = (list.length ? repairTrackList(list) : [track]).filter((item, index, all) => all.findIndex(other => other.id === item.id) === index);
+    if (!queue.some(item => item.id === track.id)) queue = [track];
     queueIndex = Math.max(0, queue.findIndex(item => item.id === track.id));
     updateTrackUI(track);
     activeLyrics = getTrackLyrics();
     lyricLineIndex = -1;
-    setLyricsEmptyState(false);
+    setLyricsEmptyState(activeLyrics.length > 0);
+    if (!activeLyrics.length) fetchSyncedLyrics(track);
     state.recent = [track, ...state.recent.filter(item => item.id !== track.id)].slice(0, 12);
     saveState();
     renderHomePlaylists();
+    renderHomeRecent();
 
     if (track.external && track.provider === 'spotify') {
       audio.pause();
@@ -351,18 +465,33 @@
     }
   }
 
-  function addSpotifyLink(event) {
+  async function addSpotifyLink(event) {
     event.preventDefault();
-    const title = $('#spotifyTitle').value.trim();
-    const artist = $('#spotifyArtist').value.trim();
+    let title = $('#spotifyTitle').value.trim();
+    let artist = $('#spotifyArtist').value.trim();
     const urlText = $('#spotifyUrl').value.trim();
     let parsed;
     try { parsed = new URL(urlText); } catch { return showToast('Paste a valid Spotify song link.'); }
     const match = parsed.hostname.endsWith('spotify.com') && parsed.pathname.match(/^\/track\/([A-Za-z0-9]+)\/?$/);
     if (!match) return showToast('Use a Spotify track link, not an album or playlist link.');
     const trackId = match[1];
-    const track = {
+    const known = spotifyTrackById.get(trackId);
+    if (known) {
+      title = known.title;
+      artist = known.artist;
+    } else {
+      const combined = title.match(/^(.*?)\s*[–—-]\s*(.+)$/);
+      if (combined && placeholderArtists.test(artist)) {
+        title = combined[1].trim();
+        artist = combined[2].trim();
+      }
+      if (!title || !artist || placeholderArtists.test(artist)) {
+        return showToast('Enter the song title and the original artist name as shown on Spotify.');
+      }
+    }
+    let track = known ? { ...known } : {
       id: `spotify-${trackId}`,
+      spotifyId: trackId,
       title,
       artist,
       artwork: '',
@@ -374,6 +503,7 @@
       external: true,
       streamUrl: ''
     };
+    track = await addSpotifyArtwork(track);
     $('#spotifyDialog').close();
     $('#spotifyForm').reset();
     askAddToPlaylist(track);
@@ -429,6 +559,15 @@
 
   async function playQueueStep(direction) {
     if (!queue.length) return showToast('Your queue is empty.');
+    if (queue.length === 1) {
+      if (direction < 0) {
+        if (currentTrack?.external && spotifyController?.seek) await spotifyController.seek(0);
+        else if (audio.src) { audio.currentTime = 0; audio.play().catch(() => {}); }
+      } else {
+        showToast('Only one song is selected. Add songs to a playlist to make a queue.');
+      }
+      return;
+    }
     if (shuffle && queue.length > 1) {
       let next = queueIndex;
       while (next === queueIndex) next = Math.floor(Math.random() * queue.length);
@@ -490,12 +629,12 @@
     return Array.isArray(saved) ? saved : [];
   }
 
-  function setLyricsEmptyState(hasLyrics) {
+  function setLyricsEmptyState(hasLyrics, message = '') {
     $('#lyricsEmpty').hidden = hasLyrics;
     $('#lyricsComposition').classList.toggle('has-lyrics', hasLyrics);
     $('#lyricsStatus').textContent = hasLyrics
-      ? 'LYRICS SYNCED · THIS TRACK’S TIMED LYRICS ARE SAVED IN YOUR BROWSER'
-      : 'SYNCED LYRICS · IMPORT A TIMED .LRC FILE FOR THIS SONG';
+      ? 'SYNCED LYRICS · MATCHED TO THIS TRACK'
+      : (message || 'LYRICS · SEARCH THE SYNCED LYRICS LIBRARY');
     if (!hasLyrics) {
       $('#lyricPrevious').textContent = '';
       $('#lyricCurrent').textContent = 'Let the words find their place.';
@@ -504,6 +643,96 @@
       $('#repeatBottom').textContent = 'a line at a time · a line at a time ·';
       lyricLineIndex = -1;
     }
+  }
+
+  function cleanMatchText(value) {
+    return String(value || '').toLowerCase().normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+
+  function scoreLyricsMatch(record, track) {
+    const wantedTitle = cleanMatchText(track.title);
+    const wantedArtist = cleanMatchText(track.artist);
+    const foundTitle = cleanMatchText(record.trackName || record.name);
+    const foundArtist = cleanMatchText(record.artistName);
+    let score = 0;
+    if (wantedTitle && foundTitle === wantedTitle) score += 5;
+    else if (wantedTitle && (foundTitle.includes(wantedTitle) || wantedTitle.includes(foundTitle))) score += 3;
+    if (wantedArtist && foundArtist === wantedArtist) score += 5;
+    else if (wantedArtist && (foundArtist.includes(wantedArtist) || wantedArtist.includes(foundArtist))) score += 3;
+    if (track.duration && record.duration && Math.abs(track.duration - record.duration) <= 3) score += 2;
+    return score;
+  }
+
+  async function fetchSyncedLyrics(track, force = false) {
+    if (!track) return;
+    const cached = state.lyricsByTrack?.[track.id];
+    if (!force && Array.isArray(cached) && cached.length) {
+      activeLyrics = cached;
+      setLyricsEmptyState(true);
+      if ($('#visualRoom').classList.contains('open')) syncLyrics(track.external ? spotifyPosition : (audio.currentTime || 0));
+      return;
+    }
+    if (!force && lyricsMisses.has(track.id)) {
+      setLyricsEmptyState(false, 'NO TIMED LYRICS FOUND · TRY ANOTHER TRACK');
+      return;
+    }
+    if (lyricsRequests.has(track.id)) return lyricsRequests.get(track.id);
+
+    const task = (async () => {
+      setLyricsEmptyState(false, 'SEARCHING FOR SYNCED LYRICS…');
+      $('#lyricsEmptyCopy').textContent = 'Looking up this song by title and artist. The typography will begin when timed lyrics are available.';
+      $('#findLyricsBtn').textContent = 'Searching…';
+      $('#findLyricsTopBtn').textContent = 'SEARCHING…';
+      try {
+        const query = `${track.title} ${track.artist}`.trim();
+        const params = new URLSearchParams({ q: query });
+        const response = await fetch(`https://lrclib.net/api/search?${params.toString()}`, {
+          headers: { 'Lrclib-Client': 'SpotifyNayaka/1.0 (https://nayakaa1779.github.io/music-journal/)' }
+        });
+        if (response.status === 429) throw new Error('Lyrics search is busy. Please try again in a moment.');
+        if (!response.ok) throw new Error(`Lyrics search is unavailable (${response.status}).`);
+        const records = await response.json();
+        const matches = Array.isArray(records)
+          ? records.filter(item => item && item.syncedLyrics && !item.instrumental)
+              .map(item => ({ item, score: scoreLyricsMatch(item, track) }))
+              .sort((a, b) => b.score - a.score)
+          : [];
+        const best = matches[0];
+        if (!best || best.score < 7) {
+          lyricsMisses.add(track.id);
+          activeLyrics = [];
+          setLyricsEmptyState(false, 'NO SYNCED LYRICS FOUND · THIS TRACK IS NOT IN THE LIBRARY YET');
+          $('#lyricsEmptyCopy').textContent = 'We could not find a close timed-lyrics match for this song. Try again later or choose another track.';
+          showToast('No synced lyrics found for this track yet.');
+          return;
+        }
+        const parsed = parseLrc(best.item.syncedLyrics);
+        if (!parsed.length) throw new Error('A lyrics match was found, but it has no usable timestamps.');
+        state.lyricsByTrack ||= {};
+        state.lyricsByTrack[track.id] = parsed;
+        saveState();
+        activeLyrics = parsed;
+        lyricLineIndex = -1;
+        setLyricsEmptyState(true);
+        if ($('#visualRoom').classList.contains('open')) {
+          syncLyrics(track.external ? spotifyPosition : (audio.currentTime || 0));
+        }
+        $('#lyricsStatus').textContent = 'TIMED LYRICS FOUND · LRCLIB · CHECK USAGE RIGHTS';
+        showToast(`Timed lyrics found · ${parsed.length} lines`);
+      } catch (error) {
+        console.warn('Automatic lyrics lookup failed:', error);
+        setLyricsEmptyState(false, 'LYRICS SEARCH UNAVAILABLE · TRY AGAIN');
+        $('#lyricsEmptyCopy').textContent = error.message || 'The lyrics service could not be reached. Check your internet connection and try again.';
+        showToast(error.message || 'Could not search for lyrics.');
+      } finally {
+        $('#findLyricsBtn').textContent = 'Find synced lyrics';
+        $('#findLyricsTopBtn').textContent = 'FIND LYRICS';
+        lyricsRequests.delete(track.id);
+      }
+    })();
+    lyricsRequests.set(track.id, task);
+    return task;
   }
 
   function syncLyrics(currentTime) {
@@ -543,7 +772,7 @@
     const nextTime = next ? next.time : current.time + 4.5;
     const progress = Math.max(0, Math.min(0.98, (currentTime - current.time) / Math.max(0.8, nextTime - current.time)));
     const visibleCount = wordItems[0]?.time !== null && wordItems[0]?.time !== undefined
-      ? Math.max(1, wordItems.filter(word => word.time <= currentTime + 0.03).length)
+      ? wordItems.filter(word => word.time <= currentTime + 0.03).length
       : Math.max(1, Math.min(wordItems.length, Math.ceil(progress * wordItems.length) + 1));
     if (isNewLine || line.dataset.visibleCount !== String(visibleCount)) {
       line.innerHTML = wordItems.map((word, wordIndex) => {
@@ -556,27 +785,6 @@
     }
   }
 
-  function importTrackLyrics(event) {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    if (!currentTrack) return showToast('Choose a song before importing its lyrics.');
-    if (file.size > 500000) return showToast('This .LRC file is too large.');
-    const reader = new FileReader();
-    reader.onload = () => {
-      const parsed = parseLrc(reader.result);
-      if (!parsed.length) return showToast('No timed lyric lines found. Please choose a valid .LRC file.');
-      state.lyricsByTrack ||= {};
-      state.lyricsByTrack[currentTrack.id] = parsed;
-      saveState();
-      activeLyrics = parsed;
-      lyricLineIndex = -1;
-      syncLyrics(currentTrack.external ? spotifyPosition : audio.currentTime || 0);
-      showToast(`Synced lyrics added · ${parsed.length} lines`);
-    };
-    reader.onerror = () => showToast('Could not read this lyrics file.');
-    reader.readAsText(file);
-  }
 
   function openVisualRoom() {
     if (!currentTrack) return showToast('Choose and play a track before entering the visual room.');
@@ -584,6 +792,7 @@
     $('#visualRoom').setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
     lyricLineIndex = -1;
+    if (!getTrackLyrics().length) fetchSyncedLyrics(currentTrack);
     updateProgress();
   }
 
@@ -604,11 +813,28 @@
     $('#searchResults').innerHTML = '<div class="search-empty"><span class="empty-mark">✳</span><h3>Finding your sound.</h3><p>Looking through the open catalogue…</p></div>';
     updateExternalLinks(clean);
     try {
+      const known = findKnownSpotifyTrack(clean);
+      if (known) {
+        const track = await addSpotifyArtwork({ ...known });
+        $('#resultsTitle').textContent = `${track.title} · ${track.artist}`;
+        $('#resultsCount').textContent = '1 TRACK';
+        renderTracks([track], $('#searchResults'));
+        $('#externalSearches').hidden = false;
+        return;
+      }
       const tracks = await searchAudius(clean);
-      $('#resultsTitle').textContent = `Results for “${clean}”`;
-      $('#resultsCount').textContent = `${tracks.length} TRACKS`;
-      renderTracks(tracks, $('#searchResults'));
-      if (!tracks.length) showToast('No tracks in the open catalogue. Try the official platform search links.');
+      const stopWords = new Set(['the', 'a', 'an', 'song', 'lagu', 'by', 'from', 'dari', 'oleh']);
+      const terms = cleanMatchText(clean).split(/\s+/).filter(term => term && !stopWords.has(term));
+      const exactMatches = tracks.filter(track => {
+        const searchable = cleanMatchText(`${track.title} ${track.artist}`);
+        return terms.every(term => searchable.includes(term));
+      });
+      const singleTrack = exactMatches.length ? [exactMatches[0]] : [];
+      $('#resultsTitle').textContent = singleTrack.length ? `${singleTrack[0].title} · ${singleTrack[0].artist}` : `No exact match for “${clean}”`;
+      $('#resultsCount').textContent = `${singleTrack.length} TRACK`;
+      renderTracks(singleTrack, $('#searchResults'));
+      $('#externalSearches').hidden = singleTrack.length > 0;
+      if (!singleTrack.length) showToast('No exact match in the open catalogue. Try the official Spotify search link.');
     } catch (error) {
       $('#resultsTitle').textContent = `Search: “${clean}”`;
       $('#resultsCount').textContent = 'CATALOGUE NOTICE';
@@ -679,11 +905,16 @@
       const tracks = $('#searchResults')._tracks || [];
       const track = tracks[Number(button.dataset.index)];
       if (!track) return;
-      if (button.dataset.action === 'play') playTrack(track, tracks);
+      if (button.dataset.action === 'play') playTrack(track, [track]);
       if (button.dataset.action === 'add') askAddToPlaylist(track);
       if (button.dataset.action === 'like') likeTrack(track);
     });
-    $$('.recent-card').forEach(card => card.addEventListener('click', () => runSearch(card.dataset.suggestion)));
+    $('#recentGrid').addEventListener('click', event => {
+      const button = event.target.closest('[data-action]');
+      if (!button) return;
+      if (button.dataset.action === 'find-first-song') return setView('search');
+      if (button.dataset.action === 'play-recent' && state.recent[0]) return playTrack(repairTrackMetadata(state.recent[0]), [repairTrackMetadata(state.recent[0])]);
+    });
     $$('.mood-row').forEach(row => row.addEventListener('click', () => runSearch(row.dataset.suggestion)));
     $$('[data-suggest]').forEach(chip => chip.addEventListener('click', () => runSearch(chip.dataset.suggest)));
     $('#discoverBtn').addEventListener('click', () => setView('search'));
@@ -691,13 +922,12 @@
     $('#openCurrentStage').addEventListener('click', openVisualRoom);
     $('#stageButton').addEventListener('click', openVisualRoom);
     $('#closeStage').addEventListener('click', closeVisualRoom);
-    const openLyricsPicker = () => {
-      if (!currentTrack) return showToast('Choose a song before importing its lyrics.');
-      $('#lyricsFileInput').click();
+    const searchLyricsForCurrentTrack = () => {
+      if (!currentTrack) return showToast('Choose a song before searching for lyrics.');
+      return fetchSyncedLyrics(currentTrack, true);
     };
-    $('#importLyricsBtn').addEventListener('click', openLyricsPicker);
-    $('#importLyricsTopBtn').addEventListener('click', openLyricsPicker);
-    $('#lyricsFileInput').addEventListener('change', importTrackLyrics);
+    $('#findLyricsBtn').addEventListener('click', searchLyricsForCurrentTrack);
+    $('#findLyricsTopBtn').addEventListener('click', searchLyricsForCurrentTrack);
     $('#createPlaylistBtn').addEventListener('click', createPlaylistDialog);
     $('#playlistForm').addEventListener('submit', saveNewPlaylist);
     $('#settingsBtn').addEventListener('click', openSettings);
@@ -788,6 +1018,7 @@
 
   function initialize() {
     renderHomePlaylists();
+    renderHomeRecent();
     bindEvents();
     updateExternalLinks('wave to earth last night on earth');
     setPlayingUI(false);
